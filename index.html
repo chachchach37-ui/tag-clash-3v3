@@ -1,0 +1,205 @@
+index.html
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>3v3 Tag Team Fighter</title>
+    <style>
+        body {
+            background-color: #1a1a2e;
+            color: white;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding-top: 20px;
+        }
+        canvas {
+            border: 4px solid #e94560;
+            background: linear-gradient(to bottom, #16213e, #0f3460);
+            box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+        }
+        .hud {
+            width: 800px;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .team-box {
+            width: 45%;
+            background: #0f3460;
+            padding: 10px;
+            border-radius: 8px;
+        }
+        .hp-bar {
+            width: 100%;
+            height: 20px;
+            background: #333;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        .hp-fill {
+            height: 100%;
+            background: #4ecca3;
+            transition: width 0.2s;
+        }
+        .controls {
+            margin-top: 15px;
+            background: #16213e;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="hud">
+        <div class="team-box">
+            <div id="p1-name">فريقك: ريو (1/3)</div>
+            <div class="hp-bar"><div id="p1-hp" class="hp-fill" style="width: 100%;"></div></div>
+        </div>
+        <div class="team-box">
+            <div id="p2-name">الخصم: مقاتل 1 (1/3)</div>
+            <div class="hp-bar"><div id="p2-hp" class="hp-fill" style="width: 100%; background: #e94560;"></div></div>
+        </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+    <div class="controls">
+        <strong>تحكم اللاعب 1:</strong> الأسهم للحركة | <b>A</b> لكمة | <b>D</b> كرة طاقة | <b>Q</b> تبديل المقاتل (Tag)
+    </div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const team1 = [
+    { name: "ريو (Ryu)", color: "#ffffff", band: "#e94560", hp: 100, maxHp: 100 },
+    { name: "كين (Ken)", color: "#e94560", band: "#ffd700", hp: 100, maxHp: 100 },
+    { name: "أكوما (Akuma)", color: "#2b2b2b", band: "#ff0000", hp: 100, maxHp: 100 }
+];
+
+const team2 = [
+    { name: "مقاتل 1", color: "#4ecca3", band: "#000", hp: 100, maxHp: 100 },
+    { name: "مقاتل 2", color: "#f9ed69", band: "#000", hp: 100, maxHp: 100 },
+    { name: "الزعيم", color: "#b83b5e", band: "#fff", hp: 120, maxHp: 120 }
+];
+
+let p1Index = 0;
+let p2Index = 0;
+
+const player1 = { x: 150, y: 280, w: 50, h: 90, vx: 0, vy: 0, isAttacking: false };
+const player2 = { x: 600, y: 280, w: 50, h: 90, vx: 0, vy: 0 };
+let projectiles = [];
+
+function updateHUD() {
+    const f1 = team1[p1Index];
+    const f2 = team2[p2Index];
+    document.getElementById('p1-name').innerText = `فريقك: ${f1.name} (${p1Index + 1}/3)`;
+    document.getElementById('p1-hp').style.width = `${(f1.hp / f1.maxHp) * 100}%`;
+    
+    document.getElementById('p2-name').innerText = `الخصم: ${f2.name} (${p2Index + 1}/3)`;
+    document.getElementById('p2-hp').style.width = `${(f2.hp / f2.maxHp) * 100}%`;
+}
+
+function switchFighter1() {
+    let next = (p1Index + 1) % 3;
+    while (team1[next].hp <= 0 && next !== p1Index) {
+        next = (next + 1) % 3;
+    }
+    p1Index = next;
+    updateHUD();
+}
+
+function shootFireball() {
+    projectiles.push({
+        x: player1.x + player1.w,
+        y: player1.y + 30,
+        r: 12,
+        speed: 8,
+        owner: 1
+    });
+}
+
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') player1.vx = 5;
+    if (e.key === 'ArrowLeft') player1.vx = -5;
+    if (e.key === 'ArrowUp' && player1.y === 280) player1.vy = -12;
+    if (e.key.toLowerCase() === 'q') switchFighter1();
+    if (e.key.toLowerCase() === 'd') shootFireball();
+    if (e.key.toLowerCase() === 'a') {
+        player1.isAttacking = true;
+        if (Math.abs(player1.x - player2.x) < 70) {
+            damageP2(10);
+        }
+        setTimeout(() => player1.isAttacking = false, 150);
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') player1.vx = 0;
+});
+
+function damageP2(amount) {
+    team2[p2Index].hp = Math.max(0, team2[p2Index].hp - amount);
+    if (team2[p2Index].hp === 0 && p2Index < 2) {
+        p2Index++;
+    }
+    updateHUD();
+}
+
+function gameLoop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#0a192f";
+    ctx.fillRect(0, 370, canvas.width, 30);
+
+    player1.x = Math.max(0, Math.min(canvas.width - player1.w, player1.x + player1.vx));
+    player1.y += player1.vy;
+    if (player1.y < 280) player1.vy += 0.6;
+    else { player1.y = 280; player1.vy = 0; }
+
+    const f1 = team1[p1Index];
+    ctx.fillStyle = f1.color;
+    ctx.fillRect(player1.x, player1.y, player1.w, player1.h);
+    ctx.fillStyle = f1.band;
+    ctx.fillRect(player1.x, player1.y + 10, player1.w, 8);
+
+    if (player1.isAttacking) {
+        ctx.fillStyle = "#ffd700";
+        ctx.fillRect(player1.x + player1.w, player1.y + 25, 25, 15);
+    }
+
+    const f2 = team2[p2Index];
+    ctx.fillStyle = f2.color;
+    ctx.fillRect(player2.x, player2.y, player2.w, player2.h);
+
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+        let p = projectiles[i];
+        p.x += p.speed;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = "#00d2ff";
+        ctx.fill();
+
+        if (p.x > player2.x && p.x < player2.x + player2.w && p.y > player2.y) {
+            damageP2(15);
+            projectiles.splice(i, 1);
+        } else if (p.x > canvas.width) {
+            projectiles.splice(i, 1);
+        }
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+updateHUD();
+gameLoop();
+</script>
+</body>
+</html>
+
